@@ -1,203 +1,181 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import {
-  prepareWAMessageMedia,
-  generateWAMessageFromContent
-} from '@shirokocode/shiroko-baileys'
-import {
-  getSystemInfo,
-  getTimeInfo,
-  getConfig,
-  getAudioDuration
-} from '../../utils/myfunction.js'
+import sharp from 'sharp'
+import { ButtonV2 } from '@shirokocode/shiroko-baileys'
+import { getConfig, getSystemInfo } from '../../utils/myfunction.js'
 
-// ─── RAM CACHE: BUFFER & PRE-UPLOADED CDN TOKEN ───────────────────────────────
-let cachedVideoBuffer = null
-let cachedAudioBuffer = null
-let cachedAudioDuration = 0
-let preUploadedVideo = null
-let preUploadedAudio = null
+const PLUGINS_ROOT = './plugins'
+const MENU_IMAGE = './media/menu.jpg'
 
-const box = (title, rows) => {
-  let text = `╭──⇒ ${title}\n│\n`
-  for (const row of rows) {
-    text += `│ ⇒ ${row}\n`
-  }
-  text += `╰────────────⇒`
-  return text
+// ─── THUMBNAIL (read + resized once) ─────────────────────────────────────────
+let cachedThumb = null
+
+async function getThumb() {
+  if (cachedThumb) return cachedThumb
+  if (!fs.existsSync(MENU_IMAGE)) return null
+
+  cachedThumb = await sharp(fs.readFileSync(MENU_IMAGE))
+    .resize(300, 300, { fit: 'cover', position: 'centre' })
+    .jpeg({ quality: 85 })
+    .toBuffer()
+  return cachedThumb
 }
 
-const handler = async (m, { conn, args, usedPrefix, plugins }) => {
-  const config = getConfig()
-  const sys = getSystemInfo()
-  const time = getTimeInfo()
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+const ICONS = {
+  downloader: '⬇️',
+  fun: '🎭',
+  general: '🧭',
+  group: '👥',
+  owner: '👑',
+  tools: '🛠️',
+  user: '👤'
+}
+const iconOf = (cat) => ICONS[cat] || '📁'
+const titleOf = (cat) => cat.charAt(0).toUpperCase() + cat.slice(1)
 
-  const pluginsRoot = './plugins'
-  let categories = []
+function greeting() {
+  const hour = Number(
+    new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Jakarta' }).format(new Date())
+  )
+  if (hour < 11) return 'Selamat pagi'
+  if (hour < 15) return 'Selamat siang'
+  if (hour < 18) return 'Selamat sore'
+  return 'Selamat malam'
+}
 
-  if (fs.existsSync(pluginsRoot)) {
-    categories = fs
-      .readdirSync(pluginsRoot, { withFileTypes: true })
-      .filter((dirent) => dirent.isDirectory())
-      .map((dirent) => dirent.name.toLowerCase())
-  }
-
-  const categoryMap = new Map()
-  for (const cat of categories) {
-    categoryMap.set(cat, [])
-  }
+// category folder → unique string commands (primary + aliases)
+function collectCommands(plugins) {
+  const menuData = new Map()
+  const seen = new Set()
 
   for (const [pluginPath, module] of plugins.entries()) {
     const fn = module.default || module
     const rawCmd = fn.command || module.command
     if (!rawCmd) continue
 
-    const relativePath = path.relative(pluginsRoot, pluginPath)
-    const folderCategory = relativePath.split(path.sep)[0]?.toLowerCase()
+    const parts = path.relative(PLUGINS_ROOT, pluginPath).split(path.sep)
+    if (parts.length < 2) continue
+    const category = parts[0].toLowerCase()
 
-    if (folderCategory && categoryMap.has(folderCategory)) {
-      const cmdList = Array.isArray(rawCmd) ? rawCmd : [rawCmd]
-      const stringCmds = cmdList.filter((c) => typeof c === 'string')
-      categoryMap.get(folderCategory).push(...stringCmds)
+    for (const cmd of Array.isArray(rawCmd) ? rawCmd : [rawCmd]) {
+      if (typeof cmd !== 'string' || !cmd.trim()) continue
+      const name = cmd.trim().toLowerCase()
+      if (seen.has(name)) continue
+      seen.add(name)
+
+      if (!menuData.has(category)) menuData.set(category, [])
+      menuData.get(category).push(name)
     }
   }
 
-  const requestedCategory = args[0]?.toLowerCase()
+  for (const list of menuData.values()) list.sort()
+  return { menuData, categories: [...menuData.keys()].sort(), total: seen.size }
+}
 
-  // ─── PER-CATEGORY VIEW (.menu <category>) ─────────────────────────────────
-  if (requestedCategory && categoryMap.has(requestedCategory)) {
-    const cmds = [...new Set(categoryMap.get(requestedCategory))]
-    const catTitle = requestedCategory.charAt(0).toUpperCase() + requestedCategory.slice(1)
+function buildBody({ m, config, sys, prefix, command, sub, menuData, categories, total }) {
+  const number = m.senderNumber || String(m.sender || '').split('@')[0]
+  const prefixText = config.prefix?.multi ? config.prefix.list.join(' ') : config.prefix?.single || prefix
 
-    const rows = cmds.length === 0
-      ? ['(no commands yet)']
-      : cmds.map((cmd) => `${usedPrefix}${cmd}`)
-
-    return await m.reply(box(`${catTitle} Menu`, rows))
-  }
-
-  // ─── MAIN VIEW (.menu) ──────────────────────────────────────────────────────
-  const prefixMode = config.prefix?.multi
-    ? `Multi [ ${config.prefix.list.join(' , ')} ]`
-    : `Single [ ${config.prefix.single} ]`
-
-  const botBox = box(config.botName, [
-    `Bot Name  : ${config.botName}`,
-    `Version   : ${config.botVersion}`,
-    `Prefix    : ${prefixMode}`,
-    `Runtime   : ${sys.uptime}`,
-    `Time      : ${time.timeString}`,
-    `Date      : ${time.dateString}`
-  ])
-
-  const systemBox = box('System Info', [
-    `Baileys   : ${sys.baileyVersion}`,
-    `Package   : ${sys.baileysName}`,
-    `Platform  : ${sys.type} (${sys.arch})`,
-    `CPU Model : ${sys.cpuModel}`,
-    `CPU Cores : ${sys.cpuCores} Cores`,
-    `Memory    : ${sys.usedRam} / ${sys.totalRam}`,
-    `Node.js   : ${sys.nodeVersion}`
-  ])
-
-  const menuBox = box('Menu Categories', categories.map((cat) => `${usedPrefix}menu ${cat}`))
-
-  const caption = `${botBox}\n\n${systemBox}\n\n${menuBox}`
-
-  const mediaDir = './media'
-
-  // 1. Load video buffer into RAM if not already cached
-  if (!cachedVideoBuffer) {
-    const targetVideo = [
-      path.join(mediaDir, 'menu_gif.mp4'),
-      path.join(mediaDir, 'menu.mp4')
-    ].find((p) => fs.existsSync(p))
-
-    if (targetVideo) {
-      cachedVideoBuffer = fs.readFileSync(targetVideo)
-    }
-  }
-
-  // 2. Load audio buffer into RAM if not already cached
-  if (!cachedAudioBuffer) {
-    const targetAudio = [
-      path.join(mediaDir, 'menu_voice.ogg'),
-      path.join(mediaDir, 'menu.opus')
-    ].find((p) => fs.existsSync(p))
-
-    if (targetAudio) {
-      cachedAudioBuffer = fs.readFileSync(targetAudio)
-      cachedAudioDuration = await getAudioDuration(targetAudio)
-    }
-  }
-
-  // ─── DISPATCH INSTANT VIDEO VIA PRE-UPLOADED CDN CACHE ─────────────────────
-  if (cachedVideoBuffer) {
-    if (!preUploadedVideo) {
-      const media = await prepareWAMessageMedia(
-        { video: cachedVideoBuffer, gifPlayback: true },
-        { upload: conn.waUploadToServer }
-      )
-      preUploadedVideo = media.videoMessage
-    }
-
-    const videoMsg = generateWAMessageFromContent(
-      m.chat,
-      {
-        videoMessage: {
-          ...preUploadedVideo,
-          caption: caption,
-          contextInfo: {
-            isForwarded: true,
-            forwardingScore: 9999,
-            forwardedNewsletterMessageInfo: {
-              newsletterJid: config.channelID,
-              newsletterName: `${config.botName} - v${config.botVersion}`,
-              serverMessageId: 1
-            }
-          }
-        }
-      },
-      { userJid: conn.user.id, quoted: m }
+  // all commands, grouped
+  if (sub === 'all') {
+    const blocks = categories.map(
+      (cat) => `*${iconOf(cat)} ${titleOf(cat)}*\n${menuData.get(cat).map((c) => `${prefix}${c}`).join(' · ')}`
     )
-
-    await conn.relayMessage(m.chat, videoMsg.message, { messageId: videoMsg.key.id })
-  } else {
-    await m.reply(caption)
+    return { body: `*Semua perintah* — ${total}\n\n${blocks.join('\n\n')}\n\n_Kembali ke awal: ${prefix}${command}_` }
   }
 
-  // ─── DISPATCH INSTANT AUDIO PTT VIA PRE-UPLOADED CDN CACHE ─────────────────
-  if (cachedAudioBuffer) {
-    if (!preUploadedAudio) {
-      const media = await prepareWAMessageMedia(
-        {
-          audio: cachedAudioBuffer,
-          mimetype: 'audio/ogg; codecs=opus',
-          ptt: true
-        },
-        { upload: conn.waUploadToServer }
-      )
-      preUploadedAudio = media.audioMessage
+  // one category
+  if (sub) {
+    if (!menuData.has(sub)) {
+      return { error: `Kategori "${sub}" tidak ditemukan.\nKetik ${prefix}${command} untuk melihat kategori.` }
     }
-
-    const audioMsg = generateWAMessageFromContent(
-      m.chat,
-      {
-        audioMessage: {
-          ...preUploadedAudio,
-          ptt: true,
-          seconds: cachedAudioDuration || preUploadedAudio.seconds || 0
-        }
-      },
-      { userJid: conn.user.id }
-    )
-
-    await conn.relayMessage(m.chat, audioMsg.message, { messageId: audioMsg.key.id })
+    const cmds = menuData.get(sub)
+    return {
+      body:
+        `*${iconOf(sub)} ${titleOf(sub)}* — ${cmds.length} perintah\n\n` +
+        '```\n' + cmds.map((c) => `${prefix}${c}`).join('\n') + '\n```\n\n' +
+        `_Kembali ke awal: ${prefix}${command}_`
+    }
   }
+
+  // home - CAPTION VERSI JEPANG, YANG LAIN GAK GUE UBAH
+  const list = categories.map((cat) => `${iconOf(cat)} ${titleOf(cat)} · ${menuData.get(cat).length}`).join('\n')
+  return {
+    body:
+      `hallo @${number}, ${greeting()} 🌅\n` +
+      `i am a WhatsApp bot developed By -${config.ownerName}, The latest generation of script 2026!\n\n` +
+      `『 ボット情報 • INFO BOT 』\n` +
+      `◦ Name : ${config.botName} bots\n` +
+      `◦ Owner : ${config.ownerName}\n` +
+      `◦ Version : v${config.botVersion}\n` +
+      `◦ developed : RyuZen\n` +
+      `◦ Mode : Public\n` +
+      `◦ Prefix : [ ${prefixText} ]\n` +
+      `◦ Runtime : ${sys.uptime}\n` +
+      `◦ Library : @shirokocode/shiroko-baileys\n\n` +
+
+      `_Ketuk tombol di bawah untuk buka menu_`
+  }
+}
+
+// ─── COMMAND ─────────────────────────────────────────────────────────────────
+// ButtonV2 menu: the artwork is the thumbnail (location header), with a category list
+// button and a status button underneath. Picking a category re-runs this command.
+const handler = async (m, { conn, args, usedPrefix, command, plugins }) => {
+  const config = getConfig()
+  const sys = getSystemInfo()
+  const sub = String(args[0] || '').toLowerCase()
+
+  const { menuData, categories, total } = collectCommands(plugins)
+
+  const result = buildBody({ m, config, sys, prefix: usedPrefix, command, sub, menuData, categories, total })
+  if (result.error) return await m.reply(result.error)
+
+  const rows = [
+    {
+      header: '✨ Ringkasan',
+      title: 'Semua perintah',
+      description: `${total} perintah dalam satu daftar`,
+      id: `${usedPrefix}${command} all`
+    },
+    ...categories.map((cat) => ({
+      header: `${iconOf(cat)} ${titleOf(cat)}`,
+      title: titleOf(cat),
+      description: `${menuData.get(cat).length} perintah`,
+      id: `${usedPrefix}${command} ${cat}`
+    }))
+  ]
+
+  const button = new ButtonV2(conn)
+    .setTitle(`✦ ${config.botName}`)
+    .setSubtitle('Asisten WhatsApp Kamu ^_^')
+    .setBody(result.body)
+    .setFooter(`Dibuat oleh ${config.ownerName}`)
+    .setContextInfo({ mentionedJid: m.senderNumber ? [`${m.senderNumber}@s.whatsapp.net`] : [] })
+
+  const thumb = await getThumb()
+  if (thumb) button.setThumbnail(thumb)
+
+  button.addRawButton({
+    buttonId: 'menu',
+    buttonText: { displayText: '☰ Buka Menu' },
+    type: 1,
+    nativeFlowInfo: {
+      name: 'single_select',
+      paramsJson: JSON.stringify({
+        title: 'Pilih bagian menu',
+        sections: [{ title: 'Kategori', rows }]
+      })
+    }
+  })
+  button.addButton(' Status', `${usedPrefix}stats`)
+
+  return await button.send(m.chat, { quoted: m })
 }
 
 handler.help = ['menu']
 handler.tags = ['general']
-handler.command = ['menu', 'help']
+handler.command = ['menu']
 
 export default handler

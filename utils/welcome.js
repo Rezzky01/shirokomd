@@ -37,6 +37,7 @@ export async function handleParticipantsUpdate(sock, update) {
 
   const type = action === 'add' ? 'welcome' : action === 'remove' || action === 'leave' ? 'left' : null
   if (!type || !chat?.endsWith('@g.us') || !isWelcomeOn(chat)) return
+  if (store.getBlacklist(chat)) return // blacklisted groups get no response at all
 
   const botIds = [sock.user?.id, sock.user?.lid].filter(Boolean).map((j) => jidNormalizedUser(j))
 

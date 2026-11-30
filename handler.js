@@ -107,7 +107,7 @@ export async function handleMessages(sock, rawM, plugins) {
   // ─── ANTILINK: delete any link that is not YouTube or TikTok ───────────────
   if (
     m.isGroup && !m.isFromMe && !m.isOwner && !m.isAdmin &&
-    m.isBotAdmin && store.getSetting(`antilink:${m.chat}`) === 'on'
+    m.isBotAdmin && !store.getBlacklist(m.chat) && store.getSetting(`antilink:${m.chat}`) === 'on'
   ) {
     const blocked = findBlockedLink(m.body)
     if (blocked) {

@@ -1,125 +1,154 @@
-import { jidNormalizedUser } from '@shirokocode/shiroko-baileys'
+import fs from 'node:fs'
+import sharp from 'sharp'
+import { ButtonV2 } from '@shirokocode/shiroko-baileys'
 import store from '../../utils/store.js'
 
-function parseDuration(str) {
-  if (!str) return 0
-  const clean = str.trim().toLowerCase()
-  if (clean === '0' || clean === 'perm' || clean === 'permanent') return 0
+// Group blacklist picker. It uses the same blacklist table as the blacklist command, so a
+// blacklisted group is ignored by the bot completely (the owner can still use commands there).
+const GROUP_JID = /^\d+(-\d+)?@g\.us$/
+const ROWS_PER_SECTION = 10
+const MAX_ROWS = 100
+const THUMB_CANDIDATES = ['./media/blgc.jpg', './media/blgc.jpeg']
 
-  const match = clean.match(/^(\d+)([smhd])$/)
-  if (!match) return null
+// Thumbnail (location header) from media/blgc.jpg or media/blgc.jpeg — read and resized once.
+// Without the file the message is simply sent without a picture.
+let cachedThumb = null
 
-  const val = parseInt(match[1], 10)
-  const unit = match[2]
+async function getThumb() {
+  if (cachedThumb) return cachedThumb
+  const file = THUMB_CANDIDATES.find((f) => fs.existsSync(f))
+  if (!file) return null
 
-  switch (unit) {
-    case 's': return val * 1000
-    case 'm': return val * 60 * 1000
-    case 'h': return val * 60 * 60 * 1000
-    case 'd': return val * 24 * 60 * 60 * 1000
-    default: return null
+  cachedThumb = await sharp(fs.readFileSync(file))
+    .resize(300, 300, { fit: 'cover', position: 'centre' })
+    .jpeg({ quality: 88 })
+    .toBuffer()
+  return cachedThumb
+}
+
+const clip = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
+
+async function fetchGroups(conn) {
+  try {
+    return await conn.groupFetchAllParticipating()
+  } catch {
+    return {}
   }
 }
 
-function formatDuration(ms) {
-  if (ms <= 0) return 'Permanent'
-  const seconds = Math.floor((ms / 1000) % 60)
-  const minutes = Math.floor((ms / (1000 * 60)) % 60)
-  const hours = Math.floor((ms / (1000 * 60 * 60)) % 24)
-  const days = Math.floor(ms / (1000 * 60 * 60 * 24))
-
-  const parts = []
-  if (days > 0) parts.push(`${days}d`)
-  if (hours > 0) parts.push(`${hours}h`)
-  if (minutes > 0) parts.push(`${minutes}m`)
-  if (seconds > 0) parts.push(`${seconds}s`)
-  return parts.join(' ') || '0s'
+function toSections(rows) {
+  const sections = []
+  for (let i = 0; i < rows.length; i += ROWS_PER_SECTION) {
+    const chunk = rows.slice(i, i + ROWS_PER_SECTION)
+    sections.push({ title: `Grup ${i + 1}–${i + chunk.length}`, rows: chunk })
+  }
+  return sections
 }
 
-const handler = async (m, { args, text, usedPrefix, command }) => {
-  let targetJid = null
-  let type = 'user'
-  let durationArg = null
-  let reasonArg = ''
+const handler = async (m, { conn, args, text, usedPrefix, command }) => {
+  const isRemove = command === 'unblacklistgc'
+  const arg = String(args[0] || '').toLowerCase()
 
-  // 1. Resolve target JID & duration argument
-  if (m.quoted) {
-    targetJid = m.quoted.sender
-    durationArg = args[0]
-    reasonArg = args.slice(1).join(' ')
-  } else if (m.mentionedJid && m.mentionedJid.length > 0) {
-    targetJid = m.mentionedJid[0]
-    durationArg = args[1]
-    reasonArg = args.slice(2).join(' ')
-  } else if (args[0] && /^[0-9]{6,16}$/.test(args[0].replace(/[^0-9]/g, ''))) {
-    targetJid = args[0].replace(/[^0-9]/g, '') + '@s.whatsapp.net'
-    durationArg = args[1]
-    reasonArg = args.slice(2).join(' ')
-  } else if (args[0] && args[0].endsWith('@g.us')) {
-    targetJid = args[0]
-    type = 'chat'
-    durationArg = args[1]
-    reasonArg = args.slice(2).join(' ')
-  } else if (m.isGroup) {
-    targetJid = m.chat
-    type = 'chat'
-    durationArg = args[0]
-    reasonArg = args.slice(1).join(' ')
+  // 1. Resolve a direct target: a group JID (from the list) or "here" inside a group.
+  let target = null
+  if (GROUP_JID.test(arg)) target = arg
+  else if (arg === 'here') {
+    if (!m.isGroup) return await m.reply('Perintah `here` hanya bisa dipakai di dalam grup.')
+    target = m.chat
   }
 
-  // 2. GUARD — contextual explanation when target cannot be resolved.
-  if (!targetJid) {
+  const groups = await fetchGroups(conn)
+
+  // 2. APPLY — add to / remove from the blacklist.
+  if (target) {
+    const name = groups[target]?.subject || target
+    const current = store.getBlacklist(target)
+
+    if (isRemove) {
+      if (!current) return await m.reply(`*${name}* tidak ada di daftar blacklist.`)
+      store.removeBlacklist(target)
+      return await m.reply(`*Unblacklist Berhasil*\n\nGrup *${name}* dihapus dari blacklist. Bot merespon di grup itu lagi.`)
+    }
+
+    if (current) return await m.reply(`*${name}* sudah ada di daftar blacklist.`)
+    store.addBlacklist(target, 'chat', 'Group blacklist (picker)', 0)
     return await m.reply(
-      `*Blacklist Management*\n\n` +
-      `Add a user or group chat to the blacklist.\n\n` +
-      `*Target Methods:*\n` +
-      `- Reply to user's message\n` +
-      `- Tag user (@mention)\n` +
-      `- Type phone number (e.g. 628123456789)\n` +
-      `- Type group JID or execute command inside a group\n\n` +
-      `Format: ${usedPrefix}${command} [target] [duration] [reason]\n` +
-      `Duration Units: s (seconds), m (minutes), h (hours), d (days). Omit for Permanent.\n\n` +
-      `Examples:\n` +
-      `${usedPrefix}${command} (inside group ➔ Permanent group blacklist)\n` +
-      `${usedPrefix}${command} 30m spamming (inside group ➔ 30-min group blacklist)\n` +
-      `${usedPrefix}${command} 628123456789 1d spamming\n` +
-      `${usedPrefix}${command} @user 2h`
+      `*Blacklist Berhasil*\n\nGrup *${name}* masuk blacklist. Bot tidak akan merespon apa pun di grup itu.\n` +
+      `Batalkan lewat ${usedPrefix}unblacklistgc`
     )
   }
 
-  const normalizedTarget = jidNormalizedUser(targetJid)
-  const parsedMs = parseDuration(durationArg)
+  // 3. LIST — build the rows for the picker (optionally filtered by a keyword).
+  const keyword = String(text || '').trim().toLowerCase()
+  let entries
 
-  if (parsedMs === null) {
+  if (isRemove) {
+    entries = store
+      .listBlacklists()
+      .filter((row) => row.type === 'chat' && row.targetJid.endsWith('@g.us'))
+      .map((row) => ({
+        jid: row.targetJid,
+        name: groups[row.targetJid]?.subject || row.targetJid,
+        info: `Sejak ${new Date(row.blacklistedAt).toLocaleDateString('id-ID')}`
+      }))
+  } else {
+    entries = Object.values(groups)
+      .filter((g) => !store.getBlacklist(g.id))
+      .map((g) => ({ jid: g.id, name: g.subject || g.id, info: `${g.participants?.length || 0} anggota` }))
+  }
+
+  if (keyword) entries = entries.filter((e) => e.name.toLowerCase().includes(keyword))
+  entries.sort((a, b) => a.name.localeCompare(b.name))
+
+  if (entries.length === 0) {
     return await m.reply(
-      `*Invalid Duration Format*\n\n` +
-      `Supported units: s (seconds), m (minutes), h (hours), d (days), or 0/perm for Permanent.\n\n` +
-      `Example:\n` +
-      `${usedPrefix}${command} 30m spamming`
+      isRemove
+        ? '*Blacklist Grup*\n\nBelum ada grup yang di-blacklist.'
+        : `*Blacklist Grup*\n\nTidak ada grup yang bisa dipilih${keyword ? ` untuk kata kunci "${keyword}"` : ''}.`
     )
   }
 
-  const reason = reasonArg || 'No reason specified'
+  const shown = entries.slice(0, MAX_ROWS)
+  const rows = shown.map((e) => ({
+    header: isRemove ? '✅ Blacklist' : '🚫 Grup',
+    title: clip(e.name, 24),
+    description: e.info,
+    id: `${usedPrefix}${command} ${e.jid}`
+  }))
 
-  // 3. WORK — save blacklist to SQLite database.
-  store.addBlacklist(normalizedTarget, type, reason, parsedMs)
+  // 4. DELIVER — a button message; the list opens from "Pilih Grup".
+  const button = new ButtonV2(conn)
+    .setTitle(isRemove ? '✅ Unblacklist Grup' : '🚫 Blacklist Grup')
+    .setSubtitle(`${entries.length} grup`)
+    .setBody(
+      (isRemove
+        ? 'Pilih grup yang mau dikeluarkan dari blacklist. Bot akan merespon di grup itu lagi.'
+        : 'Pilih grup tempat bot bergabung yang mau di-blacklist. Bot tidak akan merespon apa pun di grup itu.') +
+      (entries.length > shown.length ? `\n\nMenampilkan ${shown.length} dari ${entries.length} grup. Persempit dengan ${usedPrefix}${command} <kata kunci>.` : '') +
+      `\n\n_Ketuk *Pilih Grup* di bawah._`
+    )
+    .setFooter('Hsin Asistent X RyuZen')
 
-  const durationText = parsedMs > 0 ? formatDuration(parsedMs) : 'Permanent'
+  const thumb = await getThumb()
+  if (thumb) button.setThumbnail(thumb)
 
-  // 4. DELIVER — return send call.
-  return await m.reply(
-    `*Blacklist Added Successfully*\n\n` +
-    `Blacklist Details:\n` +
-    `- Target   : ${normalizedTarget}\n` +
-    `- Type     : ${type.toUpperCase()}\n` +
-    `- Duration : ${durationText}\n` +
-    `- Reason   : ${reason}`
-  )
+  button.addRawButton({
+    buttonId: 'groups',
+    buttonText: { displayText: '📋 Pilih Grup' },
+    type: 1,
+    nativeFlowInfo: {
+      name: 'single_select',
+      paramsJson: JSON.stringify({ title: 'Daftar grup', sections: toSections(rows) })
+    }
+  })
+  button.addButton(isRemove ? '🚫 Blacklist Grup' : '✅ Unblacklist Grup', `${usedPrefix}${isRemove ? 'blacklistgc' : 'unblacklistgc'}`)
+
+  return await button.send(m.chat, { quoted: m })
 }
 
-handler.help = ['blacklist [target] [duration] [reason]']
+handler.help = ['blacklistgc [kata kunci]', 'unblacklistgc [kata kunci]']
 handler.tags = ['owner']
-handler.command = ['blacklist', 'ban', 'blockchat']
+handler.command = ['blacklistgc', 'unblacklistgc']
 handler.owner = true
 
 export default handler

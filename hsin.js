@@ -197,7 +197,7 @@ async function connectToWhatsApp(state, saveCreds, clearAuth, authMethod, phoneN
       keys: makeCacheableSignalKeyStore(state.keys, pinoLogger)
     },
     logger: pinoLogger,
-    browser: ['MacOs', 'Safari', '14.4.1'],
+    browser: ['Mac OS', 'Chrome', '14.4.1'],
     markOnlineOnConnect: true,
     generateHighQualityLinkPreview: true,
     linkPreviewImageThumbnailWidth: 640,
@@ -359,7 +359,7 @@ async function startGempaWatcher(sock) {
         `Source: BMKG Indonesia (Meteorology, Climatology, and Geophysical Agency)`
 
       // Broadcast to groups only — never send unsolicited private messages.
-      for (const targetJid of subscribers.filter((j) => String(j).endsWith('@g.us'))) {
+      for (const targetJid of subscribers.filter((j) => String(j).endsWith('@g.us') && !store.getBlacklist(j))) {
         try {
           if (imageBuffer) {
             await sock.sendMessage(targetJid, { image: imageBuffer, caption })

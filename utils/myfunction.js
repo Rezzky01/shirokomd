@@ -339,6 +339,16 @@ function resolvePhoneNumber(jid, key = {}) {
   return digitsOf(jid)
 }
 
+// Taps on native-flow buttons (quick_reply) arrive as interactiveResponseMessage.
+function nativeFlowReplyId(msg) {
+  try {
+    const raw = msg?.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson
+    return raw ? JSON.parse(raw).id || '' : ''
+  } catch {
+    return ''
+  }
+}
+
 export function smsg(sock, m) {
   if (!m) return m
 
@@ -375,6 +385,7 @@ export function smsg(sock, m) {
     m.msg?.buttonsResponseMessage?.selectedButtonId ||
     m.msg?.listResponseMessage?.singleSelectReply?.selectedRowId ||
     m.msg?.templateButtonReplyMessage?.selectedId ||
+    nativeFlowReplyId(m.msg) ||
     ''
 
   const context = m.msg?.extendedTextMessage?.contextInfo || m.msg?.[m.type]?.contextInfo
