@@ -96,7 +96,7 @@ hsin-asistent/
 **1. Clone the repository**
 
 ```bash
-git clone https://github.com/habNoir/hsin
+git clone https://github.com/shirokocode/hsin
 cd hsin
 ```
 
