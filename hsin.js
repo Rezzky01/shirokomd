@@ -202,7 +202,7 @@ async function connectToWhatsApp(state, saveCreds, clearAuth, authMethod, phoneN
       keys: makeCacheableSignalKeyStore(state.keys, pinoLogger)
     },
     logger: pinoLogger,
-    browser: ['Mac OS', 'Chrome', '14.4.1'],
+    browser: ['MacOS', 'Safari', '14.4.1'],
     markOnlineOnConnect: true,
     generateHighQualityLinkPreview: true,
     linkPreviewImageThumbnailWidth: 640,

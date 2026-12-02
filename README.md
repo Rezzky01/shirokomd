@@ -1,8 +1,21 @@
 <div align="center">
 
+<!-- Demo video: replace VIDEO_URL_16_9 with the actual 16:9 video URL. -->
+<video width="100%" controls playsinline style="aspect-ratio: 16 / 9; object-fit: cover;">
+  <source src="https://cdn.zass.in/I2sbaq2zrJ.mp4" type="video/mp4">
+</video>
+
+**Author:** [RyuZen](https://github.com/shirokocode)  
+**Bot:** Hsin Asistent  
+[GitHub Repository](https://github.com/shirokocode/hsin) · [Download ZIP](https://github.com/shirokocode/hsin/archive/refs/heads/main.zip) · [Author GitHub](https://github.com/shirokocode)
+
+</div>
+
+<div align="center">
+
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  Hsin Asistent ── v1.6.2                                    │
+│  Hsin Asistent ── v1.0.0                                    │
 │  WhatsApp Multi-Device Autonomous Engine                     │
 │  Built on Shiroko-Baileys Modernized Socket Architecture     │
 └─────────────────────────────────────────────────────────────┘
@@ -86,8 +99,8 @@ hsin-asistent/
 **1. Clone the repository**
 
 ```bash
-git clone https://github.com/habNoir/hsin-asistent.git
-cd hsin-asistent
+git clone https://github.com/habNoir/hsin
+cd hsin
 ```
 
 **2. Install dependencies**
@@ -118,14 +131,14 @@ Edit `config.json` to match your deployment:
 ```json
 {
   "botName": "Hsin Asistent",
-  "ownerName": "habNoir",
-  "botVersion": "1.6.2",
+  "ownerName": "Ryuzen",
+  "botVersion": "1.0.0",
   "ownerNumbers": [
     "628138174768"
   ],
   "stickerData": {
     "packname": "Hsin Asistent",
-    "author": "habNoir"
+    "author": "Ryuzen"
   },
   "channelID": "120363429995207955@newsletter",
   "prefix": {
@@ -162,7 +175,7 @@ Edit `config.json` to match your deployment:
 Start the core engine:
 
 ```bash
-node hab.js
+node hsin.js
 ```
 
 On the first run without an active session, choose an authentication method:
@@ -247,7 +260,7 @@ This project is licensed under the **MIT License**.
 
 ─────────────────────────────────────────────────────────────
 
-*Developed by habNoir — built for speed and reliability.*
+*Developed by RyuZen — built for speed and reliability.*
 
 ─────────────────────────────────────────────────────────────
 
