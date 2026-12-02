@@ -57,7 +57,7 @@ Hsin Asistent is a lightweight, high-performance WhatsApp Multi-Device bot built
 hsin-asistent/
 ├── config.json               # Global bot configuration, wait messages, and permissions
 ├── package.json               # Dependencies and ESM module declaration
-├── hab.js                     # Main gateway, socket controller & startup engine
+├── hsin.js                     # Main gateway, socket controller & startup engine
 ├── handler.js                 # Message dispatcher, deduplication, registration & permissions
 ├── database/
 │   ├── session/               # SQLite session storage (session.db)
