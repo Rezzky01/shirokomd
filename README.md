@@ -1,15 +1,15 @@
 <div align="center">
 
-<!-- Demo video: replace VIDEO_URL_16_9 with the actual 16:9 video URL. -->
-
+<!-- Demo video -->
+<video width="100%" controls playsinline style="aspect-ratio: 16 / 9; object-fit: cover;">
+  <source src="https://cdn.zass.in/I2sbaq2zrJ.mp4" type="video/mp4">
+</video>
+<p align="center"><a href="https://cdn.zass.in/I2sbaq2zrJ.mp4">Open video if it does not play inline</a></p>
 
 **Author:** [RyuZen](https://github.com/shirokocode)  
 **Bot:** Hsin Asistent  
 [GitHub Repository](https://github.com/shirokocode/hsin) · [Download ZIP](https://github.com/shirokocode/hsin/archive/refs/heads/main.zip) · [Author GitHub](https://github.com/shirokocode)
 
-<video width="100%" controls playsinline style="aspect-ratio: 16 / 9; object-fit: cover;">
-  <source src="https://cdn.zass.in/I2sbaq2zrJ.mp4" type="video/mp4">
-</video>
 </div>
 
 <div align="center">
