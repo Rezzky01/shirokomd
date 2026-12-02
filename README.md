@@ -1,15 +1,15 @@
-https://github.com/user-attachments/assets/5fcc57f9-c332-4f50-bce0-780618395fda
-
 <div align="center">
 
-**Author:** [RyuZen](https://github.com/shirokocode)  
-**Bot:** Hsin Asistent  
-[GitHub Repository](https://github.com/shirokocode/hsin) · [Download ZIP](https://github.com/shirokocode/hsin/archive/refs/heads/main.zip) · [Author GitHub](https://github.com/shirokocode)
+  <!-- BANNER VIDEO -->
+  <video src="https://github.com/user-attachments/assets/5fcc57f9-c332-4f50-bce0-780618395fda" autoplay loop muted playsinline width="100%"></video>
 
+  <br>
+
+  **Author:** [RyuZen](https://github.com/shirokocode)  
+  **Bot:** Hsin Asistent  
+  [GitHub Repository](https://github.com/shirokocode/hsin) · [Download ZIP](https://github.com/shirokocode/hsin/archive/refs/heads/main.zip) · [Author GitHub](https://github.com/shirokocode)
 
 </div>
-
-<div align="center">
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
