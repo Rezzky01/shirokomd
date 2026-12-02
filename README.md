@@ -1,14 +1,11 @@
-<div align="center">
+https://github.com/user-attachments/assets/5fcc57f9-c332-4f50-bce0-780618395fda
 
-<!-- Demo video -->
-<video width="100%" controls playsinline style="aspect-ratio: 16 / 9; object-fit: cover;">
-  <source src="https://raw.githubusercontent.com/shirokocode/hsin/master/VID-20261202-WA0038.mp4" type="video/mp4">
-</video>
-<p align="center"><a href="https://raw.githubusercontent.com/shirokocode/hsin/master/VID-20261202-WA0038.mp4">Open video if it does not play inline</a></p>
+<div align="center">
 
 **Author:** [RyuZen](https://github.com/shirokocode)  
 **Bot:** Hsin Asistent  
 [GitHub Repository](https://github.com/shirokocode/hsin) · [Download ZIP](https://github.com/shirokocode/hsin/archive/refs/heads/main.zip) · [Author GitHub](https://github.com/shirokocode)
+
 
 </div>
 
