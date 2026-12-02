@@ -1,3 +1,8 @@
+// Credits
+// Script Hsin Asistent By ONEPAY-ID
+// Developer RyuZen
+// Website panel https://onepay.web.id
+
 // ─── SUPPRESS NOISY LIBSIGNAL SESSION DUMPS ──────────────────────────────────
 const originalConsoleLog = console.log
 console.log = (...args) => {

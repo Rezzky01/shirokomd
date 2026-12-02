@@ -1,3 +1,8 @@
+// Credits
+// Script Hsin Asistent By ONEPAY-ID
+// Developer RyuZen
+// Website panel https://onepay.web.id
+
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'

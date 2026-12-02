@@ -1,3 +1,8 @@
+// Credits
+// Script Hsin Asistent By ONEPAY-ID
+// Developer RyuZen
+// Website panel https://onepay.web.id
+
 // ─── ANTILINK: only YouTube and TikTok links are allowed ─────────────────────
 const ALLOWED_DOMAINS = ['youtube.com', 'youtu.be', 'tiktok.com']
 

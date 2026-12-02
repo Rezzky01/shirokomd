@@ -1,3 +1,8 @@
+// Credits
+// Script Hsin Asistent By ONEPAY-ID
+// Developer RyuZen
+// Website panel https://onepay.web.id
+
 import { jidNormalizedUser } from '@shirokocode/shiroko-baileys'
 import logger from './utils/logger.js'
 import store from './utils/store.js'
@@ -7,6 +12,10 @@ import { smsg, getConfig, downloadMedia, cacheViewOnce } from './utils/myfunctio
 
 const VIEWONCE_MEDIA_TYPES = ['imageMessage', 'videoMessage', 'audioMessage']
 const BOT_START_TIME = Date.now()
+
+// Private-chat JIDs that were already blocked by only-group mode (avoids repeated block calls).
+const autoBlocked = new Set()
+const isPrivateUserChat = (jid) => /@(s\.whatsapp\.net|lid)$/.test(jid) && jid !== '0@s.whatsapp.net'
 
 // ─── CACHE VIEW-ONCE MEDIA ON ARRIVAL ─────────────────────────────────────────
 // WhatsApp revokes access to view-once media once opened by recipients,
@@ -56,6 +65,21 @@ export async function handleMessages(sock, rawM, plugins) {
 
   const m = smsg(sock, rawM)
   const config = getConfig()
+
+  // ─── ONLY GROUP MODE: anyone but the owner who writes in private is blocked silently ──
+  if (isPrivateUserChat(chat) && !m.isFromMe && !m.isOwner && store.getSetting('only_group') === 'on') {
+    if (!autoBlocked.has(chat)) {
+      autoBlocked.add(chat)
+      try {
+        await sock.updateBlockStatus(chat, 'block')
+        logger.info(`Only-group mode blocked a private chat: ${chat}`)
+      } catch (err) {
+        autoBlocked.delete(chat)
+        logger.error('Only-group auto block failure', err)
+      }
+    }
+    return
+  }
 
   if (m.isViewOnce && !m.isFromMe) {
     await cacheIncomingViewOnce(m)
@@ -185,12 +209,18 @@ export async function handleMessages(sock, rawM, plugins) {
       // Record warning timestamp for today
       store.setUserWarnedTime(m.sender, now)
 
-      const warningText =
-        `*Registration Required*\n\n` +
-        `You are not registered in Hsin Asistent system.\n` +
-        `Please register in private chat to access bot commands.\n\n` +
-        `Example in Private Chat:\n` +
-        `${matchedPrefix}register name.age`
+      const onlyGroup = store.getSetting('only_group') === 'on'
+      const warningText = onlyGroup
+        ? `*Registration Required*\n\n` +
+          `You are not registered in Hsin Asistent system.\n` +
+          `Please register here in this group.\n\n` +
+          `Example:\n` +
+          `${matchedPrefix}register name.age`
+        : `*Registration Required*\n\n` +
+          `You are not registered in Hsin Asistent system.\n` +
+          `Please register in private chat to access bot commands.\n\n` +
+          `Example in Private Chat:\n` +
+          `${matchedPrefix}register name.age`
 
       // Reply only in the chat where the command was used (never DM the user).
       return await m.reply(warningText)

@@ -1,3 +1,8 @@
+// Credits
+// Script Hsin Asistent By ONEPAY-ID
+// Developer RyuZen
+// Website panel https://onepay.web.id
+
 import { getContentType } from '@shirokocode/shiroko-baileys'
 import { detectViewOnce, getMessageContent } from './myfunction.js'
 

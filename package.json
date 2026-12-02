@@ -1,19 +1,19 @@
 {
-  "name": "habnoir",
+  "name": "Hsin Asistent X RyuZen",
   "version": "1.0.0",
   "description": "",
   "license": "MIT",
-  "author": "RyuZem",
+  "author": "RyuZen",
   "type": "module",
-  "main": "hab.js",
+  "main": "hsin.js",
   "scripts": {
     "test": "node test.js",
     "start": "node hsin.js"
   },
+ 
   "dependencies": {
     "@gradio/client": "^2.5.1",
     "@napi-rs/canvas": "^1.0.9",
-    "@rexxhayanasi/elaina-baileys": "^1.4.7",
     "@shirokocode/shiroko-baileys": "latest",
     "axios": "^1.20.0",
     "better-sqlite3": "^13.0.3",

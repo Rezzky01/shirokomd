@@ -1,3 +1,8 @@
+// Credits
+// Script Hsin Asistent By ONEPAY-ID
+// Developer RyuZen
+// Website panel https://onepay.web.id
+
 import { jidNormalizedUser } from '@shirokocode/shiroko-baileys'
 import store from './store.js'
 import logger from './logger.js'
