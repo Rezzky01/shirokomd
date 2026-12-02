@@ -1,10 +1,12 @@
 <div align="center">
 
-![Banner](https://github.com/user-attachments/assets/5fcc57f9-c332-4f50-bce0-780618395fda)
+  <video src="https://github.com/user-attachments/assets/5fcc57f9-c332-4f50-bce0-780618395fda" width="100%" controls style="aspect-ratio: 16/9; object-fit: cover; border-radius: 12px;"></video>
 
-**Author:** [RyuZen](https://github.com/shirokocode)  
-**Bot:** Hsin Asistent  
-[GitHub Repository](https://github.com/shirokocode/hsin) · [Download ZIP](https://github.com/shirokocode/hsin/archive/refs/heads/main.zip) · [Author 【entity-GitHub¦canonical_name=GitHub】](https://github.com/shirokocode)
+  <br>
+
+  **Author:** [RyuZen](https://github.com/shirokocode)  
+  **Bot:** Hsin Asistent  
+  [GitHub Repository](https://github.com/shirokocode/hsin) · [Download ZIP](https://github.com/shirokocode/hsin/archive/refs/heads/main.zip) · [Author GitHub](https://github.com/shirokocode)
 
 </div>
 
