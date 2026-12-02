@@ -1,6 +1,6 @@
 <div align="center">
 
-  <video src="https://github.com/user-attachments/assets/5fcc57f9-c332-4f50-bce0-780618395fda" width="100%" controls style="aspect-ratio: 16/9; object-fit: cover; border-radius: 12px;"></video>
+  <img src="baner.gif" width="100%" style="aspect-ratio: 16/9; object-fit: cover; border-radius: 12px;" />
 
   <br>
 
