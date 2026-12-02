@@ -1,14 +1,14 @@
 
 {
   "botName": "Hsin Asistent",
-  "ownerName": "RtuZen",
+  "ownerName": "RyuZen",
   "botVersion": "1.0.0",
   "ownerNumbers": [
     "62895623055666"
   ],
   "stickerData": {
     "packname": "Hsin Asistent",
-    "author": "Hsin"
+    "author": "RyuZen"
   },
   "channelID": "120363429995207955@newsletter",
   "prefix": {

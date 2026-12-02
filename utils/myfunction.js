@@ -398,13 +398,19 @@ export function smsg(sock, m) {
     const quotedRaw = getMessageContent(context.quotedMessage) || {}
     const quotedType = getContentType(quotedRaw) || Object.keys(quotedRaw || {})[0]
 
+    const quotedKey = {
+      remoteJid: m.chat,
+      fromMe: jidNormalizedUser(context.participant) === botJid,
+      id: context.stanzaId,
+      participant: context.participant
+    }
+
     m.quoted = {
-      key: {
-        remoteJid: m.chat,
-        fromMe: jidNormalizedUser(context.participant) === botJid,
-        id: context.stanzaId,
-        participant: context.participant
-      },
+      key: quotedKey,
+      // id / chat / fakeObj let tools such as the crm debugger find or rebuild the replied message
+      id: context.stanzaId,
+      chat: m.chat,
+      fakeObj: { key: quotedKey, message: context.quotedMessage },
       sender: jidNormalizedUser(context.participant),
       senderNumber: context.participant ? context.participant.replace(/[^0-9]/g, '') : '',
       msg: quotedRaw,

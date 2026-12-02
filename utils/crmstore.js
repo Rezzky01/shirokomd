@@ -119,7 +119,8 @@ export function saveMessage(message, chat) {
 export function loadMessage(id, chat) {
   if (!id) return null
   try {
-    const row = chat ? getMessage.get(id, chat) : getMessageById.get(id)
+    // the same message may be stored under another JID form (LID vs phone number), so fall back to the id alone
+    const row = (chat ? getMessage.get(id, chat) : null) || getMessageById.get(id)
     if (!row?.data) return null
     return proto.WebMessageInfo.decode(row.data)
   } catch {

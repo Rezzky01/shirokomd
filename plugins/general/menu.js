@@ -1,3 +1,8 @@
+// Credits
+// Script Hsin Asistent By ONEPAY-ID
+// Developer RyuZen
+// Website panel https://onepay.web.id
+
 import fs from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
@@ -6,6 +11,10 @@ import { getConfig, getSystemInfo } from '../../utils/myfunction.js'
 
 const PLUGINS_ROOT = './plugins'
 const MENU_IMAGE = './media/menu.jpg'
+
+const PAGE_CHARS = 1400 // body size per page of the "all" view (keeps the message well under WhatsApp's limit)
+const ROWS_PER_SECTION = 10 // WhatsApp list limit
+const MAX_SECTIONS = 10
 
 // ─── THUMBNAIL (read + resized once) ─────────────────────────────────────────
 let cachedThumb = null
@@ -23,11 +32,24 @@ async function getThumb() {
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 const ICONS = {
+  ai: '🤖',
+  anime: '🎌',
   downloader: '⬇️',
   fun: '🎭',
+  game: '🎮',
   general: '🧭',
   group: '👥',
+  maker: '🎨',
+  manga: '📚',
+  music: '🎵',
+  news: '📰',
+  novel: '📖',
   owner: '👑',
+  primbon: '🔮',
+  random: '🎲',
+  search: '🔍',
+  stalker: '🕵️',
+  streaming: '🎬',
   tools: '🛠️',
   user: '👤'
 }
@@ -44,7 +66,7 @@ function greeting() {
   return 'Selamat malam'
 }
 
-// category folder → unique string commands (primary + aliases)
+// Every plugin folder becomes a category; every string command (primary + aliases) is listed once.
 function collectCommands(plugins) {
   const menuData = new Map()
   const seen = new Set()
@@ -55,8 +77,7 @@ function collectCommands(plugins) {
     if (!rawCmd) continue
 
     const parts = path.relative(PLUGINS_ROOT, pluginPath).split(path.sep)
-    if (parts.length < 2) continue
-    const category = parts[0].toLowerCase()
+    const category = parts.length < 2 ? 'lainnya' : parts[0].toLowerCase()
 
     for (const cmd of Array.isArray(rawCmd) ? rawCmd : [rawCmd]) {
       if (typeof cmd !== 'string' || !cmd.trim()) continue
@@ -73,16 +94,51 @@ function collectCommands(plugins) {
   return { menuData, categories: [...menuData.keys()].sort(), total: seen.size }
 }
 
-function buildBody({ m, config, sys, prefix, command, sub, menuData, categories, total }) {
+// "all" view split into pages so no single message gets too long.
+function buildAllPages(categories, menuData, prefix) {
+  const pages = []
+  let current = ''
+
+  const flush = () => {
+    if (current.trim()) pages.push(current.trim())
+    current = ''
+  }
+
+  for (const cat of categories) {
+    const cmds = menuData.get(cat).map((c) => `${prefix}${c}`)
+    const head = `*${iconOf(cat)} ${titleOf(cat)}* (${cmds.length})\n`
+    let block = head
+
+    for (const c of cmds) {
+      // a very large category continues on the next page
+      if ((current + block + c).length > PAGE_CHARS && (current || block !== head)) {
+        current += block
+        flush()
+        block = `*${iconOf(cat)} ${titleOf(cat)}* (lanjut)\n`
+      }
+      block += (block.endsWith('\n') ? '' : ' · ') + c
+    }
+    current += `${block}\n\n`
+    if (current.length > PAGE_CHARS) flush()
+  }
+  flush()
+  return pages
+}
+
+function buildBody({ m, config, sys, prefix, command, sub, page, menuData, categories, total }) {
   const number = m.senderNumber || String(m.sender || '').split('@')[0]
   const prefixText = config.prefix?.multi ? config.prefix.list.join(' ') : config.prefix?.single || prefix
 
-  // all commands, grouped
+  // all commands, paged
   if (sub === 'all') {
-    const blocks = categories.map(
-      (cat) => `*${iconOf(cat)} ${titleOf(cat)}*\n${menuData.get(cat).map((c) => `${prefix}${c}`).join(' · ')}`
-    )
-    return { body: `*Semua perintah* — ${total}\n\n${blocks.join('\n\n')}\n\n_Kembali ke awal: ${prefix}${command}_` }
+    const pages = buildAllPages(categories, menuData, prefix)
+    const index = Math.min(Math.max(page, 1), pages.length)
+    return {
+      pageCount: pages.length,
+      body:
+        `*Semua perintah* — ${total} • halaman ${index}/${pages.length}\n\n${pages[index - 1]}\n\n` +
+        `_Halaman lain: ${prefix}${command} all <nomor>_`
+    }
   }
 
   // one category
@@ -99,8 +155,7 @@ function buildBody({ m, config, sys, prefix, command, sub, menuData, categories,
     }
   }
 
-  // home - CAPTION VERSI JEPANG, YANG LAIN GAK GUE UBAH
-  const list = categories.map((cat) => `${iconOf(cat)} ${titleOf(cat)} · ${menuData.get(cat).length}`).join('\n')
+  // home - CAPTION VERSI JEPANG
   return {
     body:
       `hallo @${number}, ${greeting()} 🌅\n` +
@@ -113,10 +168,20 @@ function buildBody({ m, config, sys, prefix, command, sub, menuData, categories,
       `◦ Mode : Public\n` +
       `◦ Prefix : [ ${prefixText} ]\n` +
       `◦ Runtime : ${sys.uptime}\n` +
-      `◦ Library : @shirokocode/shiroko-baileys\n\n` +
-
+      `◦ Library : @shirokocode/shiroko-baileys\n` +
+      `◦ Fitur : ${total} perintah • ${categories.length} kategori\n\n` +
       `_Ketuk tombol di bawah untuk buka menu_`
   }
+}
+
+// WhatsApp lists hold at most 10 rows per section, so rows are split across sections.
+function buildSections(rows) {
+  const sections = []
+  for (let i = 0; i < rows.length && sections.length < MAX_SECTIONS; i += ROWS_PER_SECTION) {
+    const chunk = rows.slice(i, i + ROWS_PER_SECTION)
+    sections.push({ title: sections.length === 0 ? 'Menu' : `Kategori ${i + 1}–${i + chunk.length}`, rows: chunk })
+  }
+  return sections
 }
 
 // ─── COMMAND ─────────────────────────────────────────────────────────────────
@@ -126,19 +191,22 @@ const handler = async (m, { conn, args, usedPrefix, command, plugins }) => {
   const config = getConfig()
   const sys = getSystemInfo()
   const sub = String(args[0] || '').toLowerCase()
+  const page = Number.parseInt(args[1], 10) || 1
 
   const { menuData, categories, total } = collectCommands(plugins)
 
-  const result = buildBody({ m, config, sys, prefix: usedPrefix, command, sub, menuData, categories, total })
+  const result = buildBody({ m, config, sys, prefix: usedPrefix, command, sub, page, menuData, categories, total })
   if (result.error) return await m.reply(result.error)
 
+  const pageCount = buildAllPages(categories, menuData, usedPrefix).length
+
   const rows = [
-    {
+    ...Array.from({ length: pageCount }, (_, i) => ({
       header: '✨ Ringkasan',
-      title: 'Semua perintah',
-      description: `${total} perintah dalam satu daftar`,
-      id: `${usedPrefix}${command} all`
-    },
+      title: pageCount > 1 ? `Semua perintah ${i + 1}/${pageCount}` : 'Semua perintah',
+      description: i === 0 ? `${total} perintah dalam satu daftar` : `Lanjutan halaman ${i + 1}`,
+      id: `${usedPrefix}${command} all ${i + 1}`
+    })),
     ...categories.map((cat) => ({
       header: `${iconOf(cat)} ${titleOf(cat)}`,
       title: titleOf(cat),
@@ -165,11 +233,11 @@ const handler = async (m, { conn, args, usedPrefix, command, plugins }) => {
       name: 'single_select',
       paramsJson: JSON.stringify({
         title: 'Pilih bagian menu',
-        sections: [{ title: 'Kategori', rows }]
+        sections: buildSections(rows)
       })
     }
   })
-  button.addButton(' Status', `${usedPrefix}stats`)
+  button.addButton('Status', `${usedPrefix}stats`)
 
   return await button.send(m.chat, { quoted: m })
 }
