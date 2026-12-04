@@ -269,8 +269,7 @@ const databaseApi = {
     const id = cleanNumber(userId)
     if (!id) return { success: false, reason: 'invalid_user' }
 
-    // Keep the RPG's own resource economy separate from Hsin's bot-wide features.
-    // These are starting resources for the game, not a restriction on bot commands.
+    // Keep RPG resources independent from Hsin's bot-wide feature limits.
     const toAmount = (value, fallback) => {
       const parsed = Number(value)
       return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : fallback
@@ -290,64 +289,68 @@ const databaseApi = {
       const now = Date.now()
 
       if (existing?.registered === 1) {
-        // Older migration builds marked the account registered before daftar.js
-        // crashed while reading the missing `bonuses` result. Repair only rewards
-        // whose ledger entry is absent, so rerunning .daftar cannot duplicate them.
         const hasBonus = db.prepare(
           'SELECT 1 FROM transactions WHERE user_id = ? AND description = ? LIMIT 1'
         )
         const missing = registrationBonuses.filter((bonus) => !hasBonus.get(id, bonus.description))
-
         if (!missing.length) {
           return { success: false, reason: 'already_registered', user: existing }
         }
-
-        const granted = { limit: 0, balance: 0, exp: 0 }
-        for (const bonus of missing) {
-          if (bonus.key === 'limit') {
-            const next = (existing.limit_count || 0) + bonus.amount
-            updateUser(id, { limit_count: next })
-            addTransaction(id, 'credit', bonus.category, bonus.amount, next, '', bonus.description)
-            granted.limit = bonus.amount
-          } else if (bonus.key === 'balance') {
-            const next = (existing.balance || 0) + bonus.amount
-            updateUser(id, { balance: next, total_earned: (existing.total_earned || 0) + bonus.amount })
-            addTransaction(id, 'credit', bonus.category, bonus.amount, next, '', bonus.description)
-            granted.balance = bonus.amount
-          } else {
-            const next = (existing.exp || 0) + bonus.amount
-            updateUser(id, { exp: next, level: Math.floor(next / 500) })
-            addTransaction(id, 'credit', bonus.category, bonus.amount, next, '', bonus.description)
-            granted.exp = bonus.amount
-          }
-          existing = getUser(id)
+      } else {
+        const isNewUser = !existing
+        if (isNewUser) {
+          ensureUser(id, finalName)
+          // The users table has a default limit_count of 25; initialize a new
+          // RPG account at zero so the configured registration bonus is exact.
+          updateUser(id, {
+            name: finalName,
+            registered: 1,
+            reg_time: now,
+            limit_count: 0,
+            balance: 0,
+            total_earned: 0,
+            exp: 0,
+            level: 0
+          })
+        } else {
+          // Re-registration must preserve an existing character's resources.
+          updateUser(id, { name: finalName, registered: 1, reg_time: now })
         }
-
-        return { success: true, user: getUser(id), bonuses: granted, repaired: true }
+        existing = getUser(id)
       }
 
-      // Match Rubby's original first-registration behavior for a new/unregistered
-      // account: initialize the starting resources, then write their ledger entries.
-      if (!existing) existing = ensureUser(id, finalName)
-      updateUser(id, {
-        name: finalName,
-        registered: 1,
-        reg_time: now,
-        limit_count: startingLimit,
-        balance: startingBalance,
-        total_earned: startingBalance,
-        exp: startingExp,
-        level: Math.floor(startingExp / 500)
-      })
+      const hasBonus = db.prepare(
+        'SELECT 1 FROM transactions WHERE user_id = ? AND description = ? LIMIT 1'
+      )
+      const granted = { limit: 0, balance: 0, exp: 0 }
 
-      addTransaction(id, 'credit', 'limit', startingLimit, startingLimit, '', 'Bonus Registrasi Akun')
-      addTransaction(id, 'credit', 'balance', startingBalance, startingBalance, '', 'Bonus Modal Awal Registrasi')
-      addTransaction(id, 'credit', 'exp', startingExp, startingExp, '', 'Bonus EXP Registrasi Akun')
+      for (const bonus of registrationBonuses) {
+        if (hasBonus.get(id, bonus.description)) continue
+
+        const current = getUser(id)
+        if (bonus.key === 'limit') {
+          const next = (current.limit_count || 0) + bonus.amount
+          updateUser(id, { limit_count: next })
+          addTransaction(id, 'credit', bonus.category, bonus.amount, next, '', bonus.description)
+          granted.limit = bonus.amount
+        } else if (bonus.key === 'balance') {
+          const next = (current.balance || 0) + bonus.amount
+          updateUser(id, { balance: next, total_earned: (current.total_earned || 0) + bonus.amount })
+          addTransaction(id, 'credit', bonus.category, bonus.amount, next, '', bonus.description)
+          granted.balance = bonus.amount
+        } else {
+          const next = (current.exp || 0) + bonus.amount
+          updateUser(id, { exp: next, level: Math.floor(next / 500) })
+          addTransaction(id, 'credit', bonus.category, bonus.amount, next, '', bonus.description)
+          granted.exp = bonus.amount
+        }
+      }
 
       return {
         success: true,
         user: getUser(id),
-        bonuses: { limit: startingLimit, balance: startingBalance, exp: startingExp }
+        bonuses: granted,
+        repaired: Object.values(granted).some((amount) => amount > 0)
       }
     })
   },

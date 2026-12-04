@@ -1,6 +1,6 @@
 <div align="center">
 
-  <img src="baner.gif" width="100%" style="aspect-ratio: 16/9; object-fit: cover; border-radius: 12px;" />
+  <img src="https://github.com/shirokocode/vid/blob/main/VID-20261202-WA0038.mp4" width="100%" style="aspect-ratio: 16/9; object-fit: cover; border-radius: 12px;" />
 
   <br>
 
@@ -12,7 +12,7 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  Hsin Asistent ── v1.0.0                                    │
+│  Hsin Asistent ── v1.1.0                                    │
 │  WhatsApp Multi-Device Autonomous Engine                     │
 │  Built on Shiroko-Baileys Modernized Socket Architecture     │
 └─────────────────────────────────────────────────────────────┘
@@ -49,6 +49,10 @@ Hsin Asistent is a lightweight, high-performance WhatsApp Multi-Device bot built
 | Granular Blacklist Engine | Empowers bot owners to ban abusive users or groups temporarily (`10m`, `2h`, `1d`) or permanently. |
 | CRM Debugger Suite | Forensic toolset for inspecting raw Protobuf schemas, decrypted secret envelopes, XML stanzas, and SQLite message history. |
 | Centralized Error Trap | Wraps all plugin executions with an automated reaction lifecycle (`⌛` ➔ `✔️` / `✖️`) and reports file origin stack traces to chat without crashing. |
+| RPG & Economy System | Includes character registration, profiles, jobs, quests, adventures, battles, inventory, crafting, pets, guild/family features, and an in-game economy backed by a dedicated SQLite database. RPG Limit is an internal game resource, separate from Hsin's general feature access. |
+| Zass CDN File Uploader | Uploads WhatsApp images, videos, audio, stickers, and documents to Zass CDN through the `.tourl` command and returns a shareable URL. |
+| Sticker to Image | Converts a WhatsApp WebP sticker to a PNG image with `.toimg` (animated stickers export their first frame). |
+| YouTube Audio Player | Searches YouTube with `.play`, presents selectable results, and sends the selected audio as MP3. |
 | Dynamic Subfolder Plugins | Recursively discovers and mounts command modules from any subdirectory inside `./plugins/`, using the immediate subfolder name as the command category. |
 
 ## Directory Structure
@@ -129,7 +133,7 @@ Edit `config.json` to match your deployment:
 {
   "botName": "Hsin Asistent",
   "ownerName": "Ryuzen",
-  "botVersion": "1.0.0",
+  "botVersion": "1.1.0",
   "ownerNumbers": [
     "628138174768"
   ],
@@ -186,9 +190,13 @@ If the connection drops unexpectedly, the bot reconnects automatically. If the s
 
 | Command | Category | Description | Context / Access |
 |---|---|---|---|
-| `menu` / `help` | general | Interactive menu categorized with zero-delay CDN media relay | All Users |
+| `menu` / `help` | general | Interactive menu with automatically discovered plugin categories | All Users |
+| `menu all` | general | Lists all loaded commands in a paginated, vertical layout | All Users |
 | `stats` / `botstats` / `ping` | general | System telemetry (Uptime, RAM, CPU, SQLite database sizes) | All Users |
-| `tt` / `tiktok` / `ttdl` | downloader | Download TikTok videos (without watermark) or extract MP3 audio | Registered Users |
+| `tt` / `tiktok` / `ttdl` | downloader | Downloads TikTok videos or extracts MP3 audio | Registered Users |
+| `play` / `playpick` | downloader | Searches YouTube and sends the selected result as MP3 audio | Registered Users |
+| `tourl` / `toupload` | tools | Uploads replied or attached media to Zass CDN and returns a public URL | Registered Users |
+| `toimg` / `toimage` | tools | Converts a WebP sticker into a PNG image (first frame for animated stickers) | Registered Users |
 | `gempa` / `bmkg` / `infogempa` | tools | Live BMKG earthquake report with official Shakemap infographic | Registered Users |
 | `fotolive` / `livephoto` | tools | Converts video into native WhatsApp Motion Photo (ImgVid) | Registered Users |
 | `readvo` / `rvo` / `viewonce` | tools | Reveals and downloads incoming ephemeral View-Once media | Registered Users |
@@ -197,10 +205,25 @@ If the connection drops unexpectedly, the bot reconnects automatically. If the s
 | `brat` / `bratg` | fun | Text-to-sticker generator inspired by Brat typography | Registered Users |
 | `brat2` | fun | Local Canvas multi-frame animated Brat sticker with Apple emojis | Registered Users |
 | `fakexnxx` | fun | Parameterized quote sticker generator (`name\|quote\|likes`) | Registered Users |
-| `register` / `reg` | user | Registers user account profile (`!register name.age`) | Private Chat Only |
+| `register` / `reg` | user | Registers the Hsin user profile | Private Chat Only |
+| `daftar` | rpg | Creates an RPG character and grants the initial RPG resources | Registered Users |
+| `rpg` / `rpgmenu` | rpg | Displays the RPG command guide | All Users |
+| `profile` / `me` / `rpgstatus` | rpg | Displays RPG profile, character statistics, and combat status | Registered RPG Users |
+| `balance` / `saldo` / `bank` | rpg | Checks wallet and bank balance | Registered RPG Users |
+| `daily` / `work` / `beg` | rpg | Earns in-game currency, EXP, and RPG resources | Registered RPG Users |
+| `limit` / `shop` / `buylimit` | rpg | Checks and manages the RPG-only Limit resource | Registered RPG Users |
+| `transfer` / `transactions` | rpg | Transfers in-game balance and checks transaction history | Registered RPG Users |
+| `adventure` / `hunt` / `arena` / `boss` / `dungeon` | rpg | RPG exploration and combat activities | Registered RPG Users |
+| `quest` / `achievements` / `leaderboard` | rpg | Missions, achievements, and player rankings | Registered RPG Users |
+| `inventory` / `equip` / `craft` / `blacksmith` | rpg | Manages items, equipment, and crafting | Registered RPG Users |
+| `fishing` / `mining` / `forage` / `chop` / `cooking` | rpg | Resource gathering and cooking activities | Registered RPG Users |
+| `pet` / `feed` / `adopsi` / `guild` / `keluarga` | rpg | Pet, guild, and family gameplay features | Registered RPG Users |
+| `lamar` / `terimalamar` / `tolaklamar` / `cerai` / `kencan` | rpg | RPG relationship and family interactions | Registered RPG Users |
 | `blacklist` / `unblacklist` | owner | Manages temporary or permanent user & group bans | Bot Owner Only |
-| `listblacklist` | owner | Displays all currently active blacklist records and expiration dates | Bot Owner Only |
+| `listblacklist` | owner | Displays active blacklist records and expiration dates | Bot Owner Only |
 | `fn` / `proto` / `lastchat` / `adn` | owner | Forensic CRM debugging suite for inspecting Protobuf & SQLite stanzas | Bot Owner Only |
+
+The menu is generated from successfully loaded plugin metadata. Commands that fail to load are not intended to appear as active commands. Exact aliases are defined by each plugin.
 
 ## Plugin Specification
 

@@ -5,6 +5,7 @@
 // WhatsApp Channel: https://whatsapp.com/channel/0029Vb96s5LCHDyl8NQpXy1q
 // GitHub: https://github.com/shirokocode
 
+import databaseApi from './rpgDatabase.js'
 import { getCleanNumber } from './rpgEconomy.js'
 
 export function getFamily(userId) {
