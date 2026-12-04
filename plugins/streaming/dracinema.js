@@ -19,6 +19,7 @@ export default kyzzzCatalog({
     },
     stream: {
       path: "/api/streaming/dracinema/stream",
+      media: "video",
       keys: ["url"],
       label: "link"
     }

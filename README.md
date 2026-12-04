@@ -1,17 +1,14 @@
 <div align="center">
 
-<!-- Demo video: replace VIDEO_URL_16_9 with the actual 16:9 video URL. -->
-<video width="100%" controls playsinline style="aspect-ratio: 16 / 9; object-fit: cover;">
-  <source src="https://cdn.zass.in/I2sbaq2zrJ.mp4" type="video/mp4">
-</video>
+  <img src="baner.gif" width="100%" style="aspect-ratio: 16/9; object-fit: cover; border-radius: 12px;" />
 
-**Author:** [RyuZen](https://github.com/shirokocode)  
-**Bot:** Hsin Asistent  
-[GitHub Repository](https://github.com/shirokocode/hsin) · [Download ZIP](https://github.com/shirokocode/hsin/archive/refs/heads/main.zip) · [Author GitHub](https://github.com/shirokocode)
+  <br>
+
+  **Author:** [RyuZen](https://github.com/shirokocode)  
+  **Bot:** Hsin Asistent  
+  [GitHub Repository](https://github.com/shirokocode/hsin) · [Download ZIP](https://github.com/shirokocode/hsin/archive/refs/heads/main.zip) · [Author GitHub](https://github.com/shirokocode)
 
 </div>
-
-<div align="center">
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -60,7 +57,7 @@ Hsin Asistent is a lightweight, high-performance WhatsApp Multi-Device bot built
 hsin-asistent/
 ├── config.json               # Global bot configuration, wait messages, and permissions
 ├── package.json               # Dependencies and ESM module declaration
-├── hab.js                     # Main gateway, socket controller & startup engine
+├── hsin.js                     # Main gateway, socket controller & startup engine
 ├── handler.js                 # Message dispatcher, deduplication, registration & permissions
 ├── database/
 │   ├── session/               # SQLite session storage (session.db)
@@ -99,7 +96,7 @@ hsin-asistent/
 **1. Clone the repository**
 
 ```bash
-git clone https://github.com/habNoir/hsin
+git clone https://github.com/shirokocode/hsin
 cd hsin
 ```
 

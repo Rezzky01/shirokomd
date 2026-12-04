@@ -19,6 +19,7 @@ export default kyzzzCatalog({
     },
     stream: {
       path: "/api/streaming/nontondrama/stream",
+      media: "video",
       keys: ["slug"],
       label: "slug"
     }

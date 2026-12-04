@@ -213,12 +213,52 @@ export function findMedia(res, want = 'any') {
   return found.filter((e) => (seen.has(e.url) ? false : seen.add(e.url)))
 }
 
+const BROWSER_UA = 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36'
+const VIDEO_INLINE_MAX = 30 * 1024 * 1024 // bigger videos go out as a document
+
+function filenameOf(res, url) {
+  const disposition = res.headers.get('content-disposition') || ''
+  const found = disposition.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i)
+  if (found) {
+    try {
+      return decodeURIComponent(found[1])
+    } catch {
+      return found[1]
+    }
+  }
+  try {
+    const last = decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).pop() || '')
+    if (last) return last
+  } catch {}
+  return 'file'
+}
+
+// Downloads a direct media link. Web pages, playlists and JSON are rejected from the headers alone.
 async function fetchBuffer(url) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(120000) })
-  if (!res.ok) throw new Error(`Media HTTP ${res.status}`)
-  const length = Number(res.headers.get('content-length') || 0)
-  if (length > MAX_MEDIA_BYTES) throw new Error('Media too large')
-  return { buffer: Buffer.from(await res.arrayBuffer()), type: res.headers.get('content-type') || '' }
+  const res = await fetch(url, { signal: AbortSignal.timeout(120000), headers: { 'User-Agent': BROWSER_UA } })
+  const type = (res.headers.get('content-type') || '').toLowerCase()
+
+  const reject = async (message) => {
+    try {
+      await res.body?.cancel()
+    } catch {}
+    throw new Error(message)
+  }
+
+  if (!res.ok) await reject(`Media HTTP ${res.status}`)
+  if (/text\/html|json|mpegurl|dash\+xml/.test(type)) await reject('Not a direct media file')
+  if (Number(res.headers.get('content-length') || 0) > MAX_MEDIA_BYTES) await reject('Media too large')
+
+  const buffer = Buffer.from(await res.arrayBuffer())
+  if (buffer.length > MAX_MEDIA_BYTES) throw new Error('Media too large')
+  return { buffer, type, filename: filenameOf(res, url) }
+}
+
+// image | video | audio | document — from the content type, then the file extension.
+function kindOfFile({ type, filename }) {
+  for (const kind of ['image', 'video', 'audio']) if (type.startsWith(`${kind}/`)) return kind
+  for (const kind of ['video', 'audio', 'image']) if (EXT[kind].test(filename)) return kind
+  return 'document'
 }
 
 // ─── DELIVERY ────────────────────────────────────────────────────────────────
@@ -255,49 +295,155 @@ export async function sendBinary(conn, m, { buffer, type }, title) {
   )
 }
 
-async function sendMediaList(conn, m, list, title, res) {
-  const caption = captionFrom(title, res)
+// A downloaded file goes out as the matching WhatsApp media type (never as a raw link).
+async function sendFetched(conn, m, file, caption) {
   const quoted = { quoted: m }
-  const first = list[0]
+  const kind = kindOfFile(file)
+  const mimetype = file.type.split(';')[0]
 
-  if (first.kind === 'image') {
-    const images = []
-    for (const entry of list.filter((e) => e.kind === 'image').slice(0, 10)) {
-      try {
-        images.push((await fetchBuffer(entry.url)).buffer)
-      } catch {}
-    }
-    if (images.length === 0) throw new Error('Failed to download the media.')
-    if (images.length === 1) return conn.sendMessage(m.chat, { image: images[0], caption }, quoted)
-    return conn.sendMessage(m.chat, { album: images.map((image, i) => ({ image, ...(i === 0 ? { caption } : {}) })) }, quoted)
+  if (kind === 'image') return conn.sendMessage(m.chat, { image: file.buffer, caption }, quoted)
+  if (kind === 'video' && file.buffer.length <= VIDEO_INLINE_MAX) {
+    return conn.sendMessage(m.chat, { video: file.buffer, caption }, quoted)
   }
-
-  const { buffer, type } = await fetchBuffer(first.url)
-  if (first.kind === 'video') return conn.sendMessage(m.chat, { video: buffer, caption }, quoted)
-
-  await conn.sendMessage(m.chat, { audio: buffer, mimetype: type.split(';')[0] || 'audio/mpeg' }, quoted)
-  return m.reply(caption)
+  if (kind === 'audio') {
+    await conn.sendMessage(m.chat, { audio: file.buffer, mimetype: mimetype || 'audio/mpeg' }, quoted)
+    return caption ? m.reply(caption) : undefined
+  }
+  return conn.sendMessage(
+    m.chat,
+    { document: file.buffer, mimetype: mimetype || 'application/octet-stream', fileName: file.filename, caption },
+    quoted
+  )
 }
 
-// Sends whatever the API returned: binary media, a downloadable link, or readable text.
+async function sendImageAlbum(conn, m, urls, caption) {
+  const images = []
+  for (const url of urls.slice(0, 10)) {
+    try {
+      images.push((await fetchBuffer(url)).buffer)
+    } catch {}
+  }
+  if (images.length === 0) throw new Error('Failed to download the images.')
+  const quoted = { quoted: m }
+  if (images.length === 1) return conn.sendMessage(m.chat, { image: images[0], caption }, quoted)
+  return conn.sendMessage(m.chat, { album: images.map((image, i) => ({ image, ...(i === 0 ? { caption } : {}) })) }, quoted)
+}
+
+// Links that are not obviously media (no extension / hint) but may still be downloads.
+function findCandidates(res) {
+  const preferred = /download|file|media|direct|src|url|link/i
+  return collectUrls(res)
+    .filter((e) => !/thumb|avatar|icon|logo|poster|cover|banner/i.test(e.key))
+    .sort((a, b) => Number(preferred.test(b.key)) - Number(preferred.test(a.key)))
+}
+
+const POSTER_KEYS = ['poster', 'cover', 'image', 'thumbnail', 'thumb', 'img', 'photo', 'picture', 'avatar', 'banner']
+
+function findPoster(res) {
+  if (!res || typeof res !== 'object' || Array.isArray(res)) return null
+  for (const key of POSTER_KEYS) {
+    const value = res[key]
+    if (typeof value === 'string' && /^https?:\/\//i.test(value)) return { key, url: value }
+  }
+  return null
+}
+
+// Sends whatever the API returned: media downloaded and sent as media, or readable text
+// (with the poster/photo attached as a picture when the result has one).
 export async function deliver(conn, m, response, { title, media = false } = {}) {
   if (response.kind === 'binary') return sendBinary(conn, m, response, title)
 
   const res = unwrap(response.json)
 
   if (media) {
-    const list = findMedia(res, media === true ? 'any' : media)
-    if (list.length > 0) {
+    const want = media === true ? 'any' : media
+    const caption = captionFrom(title, res)
+    const classified = findMedia(res, want)
+
+    // several pictures → one album
+    if (classified.length > 1 && classified.every((e) => e.kind === 'image')) {
       try {
-        return await sendMediaList(conn, m, list, title, res)
+        return await sendImageAlbum(conn, m, classified.map((e) => e.url), caption)
+      } catch {}
+    }
+
+    const seen = new Set()
+    const order = [...classified, ...findCandidates(res)].filter((e) => !seen.has(e.url) && seen.add(e.url)).slice(0, 5)
+
+    for (const entry of order) {
+      try {
+        return await sendFetched(conn, m, await fetchBuffer(entry.url), caption)
       } catch {
-        // download failed — fall back to the text version with the links
+        // not a direct file or too large — try the next link
       }
     }
   }
 
   const heading = title ? `*${title}*\n\n` : ''
+  const poster = findPoster(res)
+
+  if (poster) {
+    try {
+      const file = await fetchBuffer(poster.url)
+      const { [poster.key]: _drop, ...rest } = res
+      const text = tidy(`${heading}${renderResult(rest)}`)
+
+      if (kindOfFile(file) === 'image') {
+        if (text.length <= 1000) return await conn.sendMessage(m.chat, { image: file.buffer, caption: text }, { quoted: m })
+        await conn.sendMessage(m.chat, { image: file.buffer, caption: tidy(heading) }, { quoted: m })
+        return m.reply(text)
+      }
+    } catch {
+      // poster could not be downloaded — fall through to plain text
+    }
+  }
+
   return m.reply(tidy(`${heading}${renderResult(res)}`))
+}
+
+// Music result: the cover goes out as a picture with the track details, then the song itself as audio.
+// "extra" is data from an earlier step (e.g. the search hit) that fills gaps in the download result.
+export async function deliverTrack(conn, m, response, { title, extra } = {}) {
+  if (response.kind === 'binary') return sendBinary(conn, m, response, title)
+
+  const res = unwrap(response.json)
+  const info = { ...(extra || {}), ...(res && typeof res === 'object' && !Array.isArray(res) ? res : {}) }
+
+  const poster = findPoster(info)
+  const { [poster?.key ?? '__none__']: _cover, ...rest } = info
+  const caption = tidy(`${title ? `*${title}*\n\n` : ''}${clip(renderResult(stripMedia(rest)), 900)}`)
+
+  let captionSent = false
+  if (poster) {
+    try {
+      const file = await fetchBuffer(poster.url)
+      if (kindOfFile(file) === 'image') {
+        await conn.sendMessage(m.chat, { image: file.buffer, caption }, { quoted: m })
+        captionSent = true
+      }
+    } catch {
+      // no cover — the details are sent as text below
+    }
+  }
+  if (!captionSent) await m.reply(caption)
+
+  const seen = new Set()
+  const order = [...findMedia(info, 'audio'), ...findCandidates(info)].filter((e) => !seen.has(e.url) && seen.add(e.url)).slice(0, 5)
+
+  for (const entry of order) {
+    try {
+      const file = await fetchBuffer(entry.url)
+      if (kindOfFile(file) !== 'audio' && !/octet-stream|mpeg|mp4|ogg|wav/.test(file.type)) continue
+      return await conn.sendMessage(
+        m.chat,
+        { audio: file.buffer, mimetype: file.type.startsWith('audio/') ? file.type.split(';')[0] : 'audio/mpeg' },
+        { quoted: m }
+      )
+    } catch {
+      // not a direct audio file — try the next link
+    }
+  }
+  throw new Error('Gagal mengunduh audio dari hasil API.')
 }
 
 // ─── INPUT HELPERS ───────────────────────────────────────────────────────────
@@ -428,6 +574,7 @@ export function kyzzzFeature(spec) {
     }
 
     // 4. DELIVER
+    if (spec.track) return await deliverTrack(conn, m, response, { title: spec.title })
     return await deliver(conn, m, response, { title: spec.title, media: spec.media })
   }
 

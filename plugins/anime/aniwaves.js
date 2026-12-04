@@ -29,6 +29,7 @@ export default kyzzzCatalog({
     },
     stream: {
       path: "/api/anime/aniwaves/stream",
+      media: "video",
       keys: ["id"],
       label: "id episode"
     },
