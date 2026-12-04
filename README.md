@@ -1,6 +1,6 @@
 <div align="center">
 
-  <video url="https://github.com/shirokocode/vid/blob/main/VID-20261202-WA0038.mp4" width="100%" style="aspect-ratio: 16/9; object-fit: cover; border-radius: 12px;" />
+  <video src="https://raw.githubusercontent.com/shirokocode/vid/main/VID-20261202-WA0038.mp4" width="100%" style="aspect-ratio: 16/9; object-fit: cover; border-radius: 12px;" controls autoplay muted loop playsinline></video>
 
   <br>
 
