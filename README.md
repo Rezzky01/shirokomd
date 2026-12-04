@@ -1,6 +1,6 @@
 <div align="center">
 
-  <img src="https://github.com/shirokocode/vid/blob/main/baner.gif" width="100%" style="aspect-ratio: 16/9; object-fit: cover; border-radius: 12px;" controls autoplay muted loop playsinline></video>
+  <img src="https://github.com/shirokocode/vid/blob/main/baner.gif" width="100%" style="aspect-ratio: 1/1; object-fit: cover; border-radius: 12px;" controls autoplay muted loop playsinline></video>
 
   <br>
 
