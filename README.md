@@ -1,6 +1,6 @@
 <div align="center">
 
-  <img src="https://github.com/shirokocode/vid/blob/main/VID-20261202-WA0038.mp4" width="100%" style="aspect-ratio: 16/9; object-fit: cover; border-radius: 12px;" />
+  <video src="https://github.com/shirokocode/vid/blob/main/VID-20261202-WA0038.mp4" width="100%" style="aspect-ratio: 16/9; object-fit: cover; border-radius: 12px;" />
 
   <br>
 
