@@ -1,6 +1,6 @@
 <div align="center">
 
-  <img src="baner.gif" width="100%" style="aspect-ratio: 16/9; object-fit: cover; border-radius: 12px;" controls autoplay muted loop playsinline></img>
+  <img src="https://github.com/user-attachments/assets/a331a366-8635-400c-8b02-231faa7b16f2" width="100%" style="aspect-ratio: 16/9; object-fit: cover; border-radius: 12px;" controls autoplay muted loop playsinline></video>
 
   <br>
 
