@@ -27,6 +27,7 @@ export default kyzzzCatalog({
     },
     stream: {
       path: "/api/streaming/lk21/stream",
+      media: "video",
       keys: ["url"],
       label: "link"
     }

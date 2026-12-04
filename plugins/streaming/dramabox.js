@@ -24,6 +24,7 @@ export default kyzzzCatalog({
     },
     stream: {
       path: "/api/streaming/dramabox/stream",
+      media: "video",
       keys: ["id", "url"],
       label: "id"
     }

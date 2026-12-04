@@ -19,5 +19,5 @@ export default kyzzzFeature({
       type: "url"
     }
   ],
-  media: "audio"
+  track: true
 })

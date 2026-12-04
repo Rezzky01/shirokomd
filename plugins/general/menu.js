@@ -47,6 +47,7 @@ const ICONS = {
   owner: '👑',
   primbon: '🔮',
   random: '🎲',
+  rpg: '⚔️',
   search: '🔍',
   stalker: '🕵️',
   streaming: '🎬',
@@ -106,23 +107,31 @@ function buildAllPages(categories, menuData, prefix) {
 
   for (const cat of categories) {
     const cmds = menuData.get(cat).map((c) => `${prefix}${c}`)
-    const head = `*${iconOf(cat)} ${titleOf(cat)}* (${cmds.length})\n`
-    let block = head
+    const header = `*${iconOf(cat)} ${titleOf(cat)}* (${cmds.length})\n`
 
-    for (const c of cmds) {
-      // a very large category continues on the next page
-      if ((current + block + c).length > PAGE_CHARS && (current || block !== head)) {
-        current += block
-        flush()
-        block = `*${iconOf(cat)} ${titleOf(cat)}* (lanjut)\n`
-      }
-      block += (block.endsWith('\n') ? '' : ' · ') + c
+    if (current && current.length + header.length > PAGE_CHARS) {
+      flush()
     }
-    current += `${block}\n\n`
-    if (current.length > PAGE_CHARS) flush()
+
+    current += header
+
+    for (const cmd of cmds) {
+      const line = `${cmd}\n`
+
+      if (current.length + line.length > PAGE_CHARS) {
+        flush()
+        current = `*${iconOf(cat)} ${titleOf(cat)}* (lanjutan)\n`
+      }
+
+      current += line
+    }
+
+    current += '\n'
   }
+
   flush()
   return pages
+ 
 }
 
 function buildBody({ m, config, sys, prefix, command, sub, page, menuData, categories, total }) {

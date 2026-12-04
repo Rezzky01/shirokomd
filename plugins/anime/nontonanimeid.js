@@ -24,6 +24,7 @@ export default kyzzzCatalog({
     },
     stream: {
       path: "/api/anime/nontonanimeid/stream",
+      media: "video",
       keys: ["url"],
       label: "link episode"
     },
